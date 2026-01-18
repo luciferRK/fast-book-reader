@@ -1,7 +1,52 @@
-import type { EpubBook } from "../store/epubSlice";
+import type {
+  EpubBook,
+  SpeedReadingPosition,
+  SpeedReadingSettings,
+} from "../store/epubSlice";
 
 /**
- * IndexedDB persistence for the parsed EPUB + reading position.
+ * IndexedDB values must be "structured cloneable".
+ *
+ * This helper:
+ * - maps `undefined` to `null`
+ * - lets us probe cloneability via `structuredClone` (when available)
+ * - avoids JSON.stringify() on values that might be proxies (can throw "revoked proxy")
+ */
+function sanitizeForIdb(value: unknown): unknown {
+  if (value === undefined) return null;
+  return value;
+}
+
+function canStructuredClone(value: unknown): boolean {
+  try {
+    // structuredClone exists in modern browsers. If it's missing, assume ok.
+    if (typeof structuredClone === "function") {
+      structuredClone(value);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safePreview(value: unknown): string {
+  try {
+    if (value === null) return "null";
+    if (value === undefined) return "undefined";
+    const t = typeof value;
+    if (t === "string" || t === "number" || t === "boolean" || t === "bigint")
+      return String(value);
+    if (t === "function") return "[function]";
+    if (t === "symbol") return "[symbol]";
+    // Avoid JSON.stringify on proxies / cyclic structures. Just show tag.
+    return Object.prototype.toString.call(value);
+  } catch {
+    return "[unpreviewable]";
+  }
+}
+
+/**
+ * IndexedDB persistence for the parsed EPUB + reading position + speed-reading settings.
  *
  * Why:
  * - localStorage is synchronous and has tight quotas
@@ -13,6 +58,8 @@ import type { EpubBook } from "../store/epubSlice";
  * - keys:
  *   - "book" -> EpubBook
  *   - "selectedChapterId" -> string | null
+ *   - "speedReadingSettings" -> SpeedReadingSettings
+ *   - "speedReadingPosition" -> SpeedReadingPosition
  *   - (optional) "meta" -> { version, updatedAt }
  *
  * Notes:
@@ -26,6 +73,8 @@ const STORE_NAME = "epub";
 
 const KEY_BOOK = "book";
 const KEY_SELECTED_CHAPTER_ID = "selectedChapterId";
+const KEY_SPEED_READING_SETTINGS = "speedReadingSettings";
+const KEY_SPEED_READING_POSITION = "speedReadingPosition";
 const KEY_META = "meta";
 
 type MetaRecord = {
@@ -36,9 +85,17 @@ type MetaRecord = {
 export type PersistedEpubState = {
   book: EpubBook | null;
   selectedChapterId: string | null;
+  speedReading?: SpeedReadingSettings;
+  speedReadingPosition?: SpeedReadingPosition;
 };
 
-type AnyRecord = EpubBook | string | null | MetaRecord;
+type AnyRecord =
+  | EpubBook
+  | string
+  | null
+  | MetaRecord
+  | SpeedReadingSettings
+  | SpeedReadingPosition;
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
@@ -66,20 +123,21 @@ function openDb(): Promise<IDBDatabase> {
     };
 
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error("Failed to open IndexedDB."));
+    req.onerror = () =>
+      reject(req.error ?? new Error("Failed to open IndexedDB."));
   });
 }
 
 function withStore<T>(
   db: IDBDatabase,
   mode: IDBTransactionMode,
-  run: (store: IDBObjectStore) => IDBRequest<T> | void,
-): Promise<T | void> {
+  run: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, mode);
     const store = tx.objectStore(STORE_NAME);
 
-    let request: IDBRequest<T> | void;
+    let request: IDBRequest<T>;
     try {
       request = run(store);
     } catch (e) {
@@ -87,35 +145,74 @@ function withStore<T>(
       return;
     }
 
-    tx.oncomplete = () => resolve((request as IDBRequest<T> | undefined)?.result);
-    tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed."));
-    tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted."));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error ?? new Error("IndexedDB request failed."));
 
-    if (request) {
-      request.onerror = () => {
-        // The transaction will also error/abort, but reject here for clearer root cause.
-        reject(request!.error ?? new Error("IndexedDB request failed."));
-      };
-    }
+    tx.onerror = () =>
+      reject(tx.error ?? new Error("IndexedDB transaction failed."));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error("IndexedDB transaction aborted."));
   });
 }
 
-async function getRecord<T extends AnyRecord>(key: string): Promise<T | undefined> {
+async function getRecord<T extends AnyRecord>(
+  key: string,
+): Promise<T | undefined> {
   const db = await openDb();
   try {
-    const result = (await withStore<T>(db, "readonly", (store) =>
+    const result = await withStore<T | undefined>(db, "readonly", (store) =>
       store.get(key),
-    )) as T | undefined;
+    );
     return result;
   } finally {
     db.close();
   }
 }
 
-async function setRecord<T extends AnyRecord>(key: string, value: T): Promise<void> {
+async function setRecord<T extends AnyRecord>(
+  key: string,
+  value: T,
+): Promise<void> {
   const db = await openDb();
   try {
-    await withStore(db, "readwrite", (store) => store.put(value, key));
+    // Avoid DataCloneError: some IndexedDB implementations throw when cloning/storing `null`.
+    // For nullable values we prefer deleting the key rather than storing null.
+    if (value === null) {
+      await withStore<undefined>(db, "readwrite", (store) => store.delete(key));
+      return;
+    }
+
+    const safeValue = sanitizeForIdb(value);
+
+    // If it isn't cloneable, don't attempt to persist it. This also prevents
+    // crashes from proxies / revoked proxies being traversed by JSON.stringify.
+    if (!canStructuredClone(safeValue)) {
+      // eslint-disable-next-line no-console
+      console.warn("[IndexedDB] Skipping persist of non-cloneable value", {
+        key,
+        valueType: typeof value,
+        preview: safePreview(value),
+      });
+      return;
+    }
+
+    try {
+      await withStore<IDBValidKey>(db, "readwrite", (store) =>
+        store.put(safeValue as AnyRecord, key),
+      );
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error("[IndexedDB] Failed to persist record", {
+        key,
+        valueType: typeof value,
+        isNull: value === null,
+        isUndefined: value === undefined,
+        preview: safePreview(value),
+        error: e,
+      });
+      throw e;
+    }
   } finally {
     db.close();
   }
@@ -124,7 +221,7 @@ async function setRecord<T extends AnyRecord>(key: string, value: T): Promise<vo
 async function deleteRecord(key: string): Promise<void> {
   const db = await openDb();
   try {
-    await withStore(db, "readwrite", (store) => store.delete(key));
+    await withStore<undefined>(db, "readwrite", (store) => store.delete(key));
   } finally {
     db.close();
   }
@@ -133,7 +230,7 @@ async function deleteRecord(key: string): Promise<void> {
 async function clearStore(): Promise<void> {
   const db = await openDb();
   try {
-    await withStore(db, "readwrite", (store) => store.clear());
+    await withStore<undefined>(db, "readwrite", (store) => store.clear());
   } finally {
     db.close();
   }
@@ -142,21 +239,30 @@ async function clearStore(): Promise<void> {
 /**
  * Load persisted EPUB state.
  *
- * Returns `{ book: null, selectedChapterId: null }` if nothing is stored.
+ * Returns defaults if nothing is stored.
  */
 export async function loadPersistedEpubState(): Promise<PersistedEpubState> {
   if (!hasIndexedDB()) {
     return { book: null, selectedChapterId: null };
   }
 
-  const [book, selectedChapterId] = await Promise.all([
-    getRecord<EpubBook | null>(KEY_BOOK).catch(() => null),
-    getRecord<string | null>(KEY_SELECTED_CHAPTER_ID).catch(() => null),
-  ]);
+  const [book, selectedChapterId, speedReading, speedReadingPosition] =
+    await Promise.all([
+      getRecord<EpubBook | null>(KEY_BOOK).catch(() => null),
+      getRecord<string | null>(KEY_SELECTED_CHAPTER_ID).catch(() => null),
+      getRecord<SpeedReadingSettings>(KEY_SPEED_READING_SETTINGS).catch(
+        () => undefined,
+      ),
+      getRecord<SpeedReadingPosition>(KEY_SPEED_READING_POSITION).catch(
+        () => undefined,
+      ),
+    ]);
 
   return {
     book: book ?? null,
     selectedChapterId: selectedChapterId ?? null,
+    speedReading,
+    speedReadingPosition,
   };
 }
 
@@ -178,11 +284,43 @@ export async function persistBook(book: EpubBook | null): Promise<void> {
 /**
  * Persist only the current reading position (selectedChapterId).
  */
-export async function persistSelectedChapterId(selectedChapterId: string | null): Promise<void> {
+export async function persistSelectedChapterId(
+  selectedChapterId: string | null,
+): Promise<void> {
   if (!hasIndexedDB()) return;
 
   await Promise.all([
+    // When null, `setRecord` will delete the key to avoid DataCloneError.
     setRecord<string | null>(KEY_SELECTED_CHAPTER_ID, selectedChapterId),
+    setRecord<MetaRecord>(KEY_META, { version: 1, updatedAt: Date.now() }),
+  ]);
+}
+
+/**
+ * Persist speed-reading settings (enabled, wpm, punctuation delay).
+ */
+export async function persistSpeedReadingSettings(
+  settings: SpeedReadingSettings,
+): Promise<void> {
+  if (!hasIndexedDB()) return;
+
+  await Promise.all([
+    setRecord<SpeedReadingSettings>(KEY_SPEED_READING_SETTINGS, settings),
+    setRecord<MetaRecord>(KEY_META, { version: 1, updatedAt: Date.now() }),
+  ]);
+}
+
+/**
+ * Persist speed-reading position (chapterId + wordIndex).
+ */
+export async function persistSpeedReadingPosition(
+  position: SpeedReadingPosition,
+): Promise<void> {
+  if (!hasIndexedDB()) return;
+
+  await Promise.all([
+    // `position.chapterId` can be null; that's fine because the object itself is cloneable.
+    setRecord<SpeedReadingPosition>(KEY_SPEED_READING_POSITION, position),
     setRecord<MetaRecord>(KEY_META, { version: 1, updatedAt: Date.now() }),
   ]);
 }
@@ -191,15 +329,36 @@ export async function persistSelectedChapterId(selectedChapterId: string | null)
  * Persist both book and selected chapter in one transaction sequence.
  * (Still uses separate puts, but keeps caller API simple.)
  */
-export async function persistEpubState(state: PersistedEpubState): Promise<void> {
+export async function persistEpubState(
+  state: PersistedEpubState,
+): Promise<void> {
   if (!hasIndexedDB()) return;
 
-  // Write book, selection, and meta
-  await Promise.all([
+  // Write book, selection, and meta (and optional speed-reading fields if provided).
+  const ops: Promise<void>[] = [
     setRecord<EpubBook | null>(KEY_BOOK, state.book),
     setRecord<string | null>(KEY_SELECTED_CHAPTER_ID, state.selectedChapterId),
     setRecord<MetaRecord>(KEY_META, { version: 1, updatedAt: Date.now() }),
-  ]);
+  ];
+
+  if (state.speedReading) {
+    ops.push(
+      setRecord<SpeedReadingSettings>(
+        KEY_SPEED_READING_SETTINGS,
+        state.speedReading,
+      ),
+    );
+  }
+  if (state.speedReadingPosition) {
+    ops.push(
+      setRecord<SpeedReadingPosition>(
+        KEY_SPEED_READING_POSITION,
+        state.speedReadingPosition,
+      ),
+    );
+  }
+
+  await Promise.all(ops);
 }
 
 /**

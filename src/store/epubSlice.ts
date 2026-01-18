@@ -9,6 +9,8 @@ import {
   loadPersistedEpubState,
   persistBook,
   persistSelectedChapterId,
+  persistSpeedReadingSettings,
+  persistSpeedReadingPosition,
 } from "../lib/epubPersistence";
 
 export type EpubChapter = {
@@ -36,6 +38,19 @@ export type EpubBook = {
   chapters: EpubChapter[];
 };
 
+export type SpeedReadingSettings = {
+  enabled: boolean;
+  wpm: number;
+  punctuationDelayEnabled: boolean;
+};
+
+export type SpeedReadingPosition = {
+  /** Chapter id the position belongs to (null if none). */
+  chapterId: string | null;
+  /** Current word index within the chapter token list. */
+  wordIndex: number;
+};
+
 export type EpubState = {
   book: EpubBook | null;
   /**
@@ -48,6 +63,13 @@ export type EpubState = {
    */
   status: "idle" | "hydrating" | "parsing" | "ready" | "error";
   error: string | null;
+
+  /** Speed-reading UI settings */
+  speedReading: SpeedReadingSettings;
+
+  /** Speed-reading resume position */
+  speedReadingPosition: SpeedReadingPosition;
+
   /**
    * Helps avoid wiping out persisted state if an early persist happens before hydration finishes.
    */
@@ -68,8 +90,40 @@ const initialState: EpubState = {
   selectedChapterId: null,
   status: "idle",
   error: null,
+
+  speedReading: {
+    enabled: false,
+    wpm: 300,
+    punctuationDelayEnabled: true,
+  },
+  speedReadingPosition: {
+    chapterId: null,
+    wordIndex: 0,
+  },
+
   hasHydrated: false,
 };
+
+function toPlainSpeedReadingSettings(
+  settings: SpeedReadingSettings,
+): SpeedReadingSettings {
+  // Ensure we never pass proxied/immer values into IndexedDB.
+  // Also clamp WPM to a sane range.
+  return {
+    enabled: !!settings.enabled,
+    wpm: Math.max(50, Math.min(2000, Math.floor(settings.wpm || 0))),
+    punctuationDelayEnabled: !!settings.punctuationDelayEnabled,
+  };
+}
+
+function toPlainSpeedReadingPosition(
+  position: SpeedReadingPosition,
+): SpeedReadingPosition {
+  return {
+    chapterId: position.chapterId ?? null,
+    wordIndex: Math.max(0, Math.floor(position.wordIndex || 0)),
+  };
+}
 
 /**
  * Hydrate persisted EPUB state from IndexedDB.
@@ -172,12 +226,24 @@ export const epubSlice = createSlice({
       state.selectedChapterId =
         selectChapterId !== undefined ? selectChapterId : firstId;
 
+      // Reset speed-reading position when a new book is set.
+      state.speedReadingPosition = {
+        chapterId: state.selectedChapterId,
+        wordIndex: 0,
+      };
+
       // Best-effort persistence:
       // - only attempt to persist once we've hydrated to avoid overwriting existing persisted state
       if (state.hasHydrated) {
-        // fire-and-forget
+        // fire-and-forget (persist only plain serializable objects)
         void persistBook(book);
         void persistSelectedChapterId(state.selectedChapterId);
+        void persistSpeedReadingPosition(
+          toPlainSpeedReadingPosition(state.speedReadingPosition),
+        );
+        void persistSpeedReadingSettings(
+          toPlainSpeedReadingSettings(state.speedReading),
+        );
       }
     },
 
@@ -186,6 +252,8 @@ export const epubSlice = createSlice({
       state.selectedChapterId = null;
       state.status = "idle";
       state.error = null;
+
+      state.speedReadingPosition = { chapterId: null, wordIndex: 0 };
 
       if (state.hasHydrated) {
         // fire-and-forget
@@ -196,9 +264,65 @@ export const epubSlice = createSlice({
     setSelectedChapterId(state, action: PayloadAction<string | null>) {
       state.selectedChapterId = action.payload;
 
+      // Keep speed-reading position associated to current chapter when switching chapters.
+      state.speedReadingPosition = {
+        chapterId: state.selectedChapterId,
+        wordIndex: 0,
+      };
+
       if (state.hasHydrated) {
         // fire-and-forget
         void persistSelectedChapterId(state.selectedChapterId);
+        void persistSpeedReadingPosition(
+          toPlainSpeedReadingPosition(state.speedReadingPosition),
+        );
+      }
+    },
+
+    setSpeedReadingEnabled(state, action: PayloadAction<boolean>) {
+      state.speedReading.enabled = action.payload;
+
+      if (state.hasHydrated) {
+        void persistSpeedReadingSettings(
+          toPlainSpeedReadingSettings(state.speedReading),
+        );
+      }
+    },
+
+    setSpeedReadingWpm(state, action: PayloadAction<number>) {
+      const next = Math.max(
+        50,
+        Math.min(2000, Math.floor(action.payload || 0)),
+      );
+      state.speedReading.wpm = next;
+
+      if (state.hasHydrated) {
+        void persistSpeedReadingSettings(
+          toPlainSpeedReadingSettings(state.speedReading),
+        );
+      }
+    },
+
+    setPunctuationDelayEnabled(state, action: PayloadAction<boolean>) {
+      state.speedReading.punctuationDelayEnabled = action.payload;
+
+      if (state.hasHydrated) {
+        void persistSpeedReadingSettings(
+          toPlainSpeedReadingSettings(state.speedReading),
+        );
+      }
+    },
+
+    setSpeedReadingPosition(
+      state,
+      action: PayloadAction<SpeedReadingPosition>,
+    ) {
+      state.speedReadingPosition = action.payload;
+
+      if (state.hasHydrated) {
+        void persistSpeedReadingPosition(
+          toPlainSpeedReadingPosition(state.speedReadingPosition),
+        );
       }
     },
 
@@ -216,6 +340,26 @@ export const epubSlice = createSlice({
       .addCase(hydrateEpubFromIndexedDb.fulfilled, (state, action) => {
         state.book = action.payload.book ?? null;
         state.selectedChapterId = action.payload.selectedChapterId ?? null;
+
+        // Load optional speed-reading fields (backward compatible).
+        const anyPayload = action.payload as PersistedEpubState & {
+          speedReading?: SpeedReadingSettings;
+          speedReadingPosition?: SpeedReadingPosition;
+        };
+
+        if (anyPayload.speedReading) {
+          state.speedReading = anyPayload.speedReading;
+        }
+        if (anyPayload.speedReadingPosition) {
+          state.speedReadingPosition = anyPayload.speedReadingPosition;
+        } else {
+          // If we have a selected chapter but no saved position, start at 0.
+          state.speedReadingPosition = {
+            chapterId: state.selectedChapterId,
+            wordIndex: 0,
+          };
+        }
+
         state.status = state.book ? "ready" : "idle";
         state.error = null;
         state.hasHydrated = true;
@@ -253,6 +397,10 @@ export const {
   setBook,
   clearBook,
   setSelectedChapterId,
+  setSpeedReadingEnabled,
+  setSpeedReadingWpm,
+  setPunctuationDelayEnabled,
+  setSpeedReadingPosition,
   setError,
 } = epubSlice.actions;
 

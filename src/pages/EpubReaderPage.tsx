@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import SpeedReader from "../components/SpeedReader";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { setSelectedChapterId } from "../store/epubSlice";
+import {
+  setPunctuationDelayEnabled,
+  setSelectedChapterId,
+  setSpeedReadingEnabled,
+  setSpeedReadingPosition,
+  setSpeedReadingWpm,
+} from "../store/epubSlice";
 
 export default function EpubReaderPage() {
   const dispatch = useAppDispatch();
@@ -10,7 +17,13 @@ export default function EpubReaderPage() {
 
   const activeChapterBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  const { book, selectedChapterId, status } = useAppSelector((s) => s.epub);
+  const {
+    book,
+    selectedChapterId,
+    status,
+    speedReading,
+    speedReadingPosition,
+  } = useAppSelector((s) => s.epub);
 
   const chapters = useMemo(() => {
     if (!book) return [];
@@ -33,6 +46,18 @@ export default function EpubReaderPage() {
     if (selectedIndex < 0) return null;
     return chapters[selectedIndex] ?? null;
   }, [chapters, selectedIndex]);
+
+  // (moved above to support speed-reading position logic)
+
+  const initialWordIndexForThisChapter = useMemo(() => {
+    if (!selectedChapter) return 0;
+    if (speedReadingPosition.chapterId !== selectedChapter.id) return 0;
+    return Math.max(0, speedReadingPosition.wordIndex || 0);
+  }, [
+    selectedChapter,
+    speedReadingPosition.chapterId,
+    speedReadingPosition.wordIndex,
+  ]);
 
   const prevChapter = useMemo(() => {
     if (selectedIndex <= 0) return null;
@@ -103,6 +128,44 @@ export default function EpubReaderPage() {
     navigate(`/reader/${encodeURIComponent(nextId)}`);
   }
 
+  function onSpeedReadingToggle(nextEnabled: boolean) {
+    dispatch(setSpeedReadingEnabled(nextEnabled));
+  }
+
+  function onWpmChange(next: number) {
+    dispatch(setSpeedReadingWpm(next));
+  }
+
+  function onPunctuationDelayToggle(nextEnabled: boolean) {
+    dispatch(setPunctuationDelayEnabled(nextEnabled));
+  }
+
+  function onWordIndexChange(wordIndex: number) {
+    if (!selectedChapter) return;
+
+    // Prevent infinite update loops:
+    // SpeedReader calls this on every wordIndex change; only dispatch if it actually changed.
+    if (
+      speedReadingPosition.chapterId === selectedChapter.id &&
+      speedReadingPosition.wordIndex === wordIndex
+    ) {
+      return;
+    }
+
+    dispatch(
+      setSpeedReadingPosition({
+        chapterId: selectedChapter.id,
+        wordIndex,
+      }),
+    );
+  }
+
+  function goToNextChapter() {
+    if (!nextChapter) return;
+    // Per your requirement: do NOT auto-start next chapter. We only navigate.
+    onSelectChapter(nextChapter.id);
+  }
+
   function onPrev() {
     if (!prevChapter) return;
     onSelectChapter(prevChapter.id);
@@ -154,6 +217,43 @@ export default function EpubReaderPage() {
               title={nextChapter ? nextChapter.title : "No next chapter"}
             >
               Next
+            </button>
+          </div>
+
+          <div className="epub-reader__navButtons">
+            <button
+              type="button"
+              className="epub-btn"
+              onClick={() => onSpeedReadingToggle(!speedReading.enabled)}
+              title="Toggle speed reading mode"
+            >
+              {speedReading.enabled ? "Speed mode: On" : "Speed mode: Off"}
+            </button>
+
+            <label className="epub-reader__selectLabel">
+              <span className="epub-reader__selectLabelText">WPM</span>
+              <input
+                type="number"
+                min={50}
+                max={2000}
+                step={10}
+                value={speedReading.wpm}
+                onChange={(e) => onWpmChange(Number(e.target.value))}
+                className="epub-reader__select"
+                aria-label="Words per minute"
+              />
+            </label>
+
+            <button
+              type="button"
+              className="epub-btn"
+              onClick={() =>
+                onPunctuationDelayToggle(!speedReading.punctuationDelayEnabled)
+              }
+              title="Extra delay after punctuation"
+            >
+              Punctuation delay:{" "}
+              {speedReading.punctuationDelayEnabled ? "On" : "Off"}
             </button>
           </div>
         </div>
@@ -218,9 +318,24 @@ export default function EpubReaderPage() {
                 </div>
               </div>
 
-              <article className="epub-reader__article">
-                <pre className="epub-reader__pre">{selectedChapter.text}</pre>
-              </article>
+              {speedReading.enabled ? (
+                <SpeedReader
+                  text={selectedChapter.text}
+                  enabled={speedReading.enabled}
+                  wpm={speedReading.wpm}
+                  punctuationDelayEnabled={speedReading.punctuationDelayEnabled}
+                  initialWordIndex={initialWordIndexForThisChapter}
+                  onWordIndexChange={onWordIndexChange}
+                  onRequestNextChapter={
+                    nextChapter ? goToNextChapter : undefined
+                  }
+                  chapterTitle={selectedChapter.title}
+                />
+              ) : (
+                <article className="epub-reader__article">
+                  <pre className="epub-reader__pre">{selectedChapter.text}</pre>
+                </article>
+              )}
 
               <footer className="epub-reader__footerNav">
                 <div className="epub-reader__footerSide">
