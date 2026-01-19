@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import "./SpeedReader.scss";
 
 type SpeedReaderProps = {
   /** Full chapter text (plain text). */

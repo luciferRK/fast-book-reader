@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
+import "./EpubReaderPage.scss";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import SpeedReader from "../components/SpeedReader";
-import { useAppDispatch, useAppSelector } from "../store/hooks";
+import SpeedReader from "../../components/SpeedReader";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import {
   setPunctuationDelayEnabled,
   setSelectedChapterId,
   setSpeedReadingEnabled,
   setSpeedReadingPosition,
   setSpeedReadingWpm,
-} from "../store/epubSlice";
+} from "../../store/epubSlice";
 
 export default function EpubReaderPage() {
   const dispatch = useAppDispatch();

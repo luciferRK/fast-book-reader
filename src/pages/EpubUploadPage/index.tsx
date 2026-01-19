@@ -1,8 +1,14 @@
 import { useMemo, useState } from "react";
+import "./EpubUploadPage.scss";
 import { useNavigate } from "react-router-dom";
-import { parseEpubFileToPlainTextBook } from "../lib/epub";
-import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { clearBook, setBook, setError, setParsing } from "../store/epubSlice";
+import { parseEpubFileToPlainTextBook } from "../../lib/epub";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import {
+  clearBook,
+  setBook,
+  setError,
+  setParsing,
+} from "../../store/epubSlice";
 
 export default function EpubUploadPage() {
   const dispatch = useAppDispatch();
