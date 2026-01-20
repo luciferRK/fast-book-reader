@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { BrowserRouter } from "react-router-dom";
 import "./index.css";
+import "./App.css";
 import "./styles/epubBase.scss";
 import "./styles/epubShared.scss";
 import App from "./App.tsx";

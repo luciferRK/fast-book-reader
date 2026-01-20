@@ -1,76 +1,79 @@
 /* Shared EPUB UI atoms (buttons, cards, badges, empty/error states)
    Used across pages and components.
+
+   NOTE: These styles should be themeable via CSS variables from `epubBase.scss`.
 */
 
 .epub-badge {
-  font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--epub-bg-soft-2);
-  border: 1px solid var(--epub-border);
-  color: #374151;
-  white-space: nowrap;
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--epub-bg-soft-2);
+    border: 1px solid var(--epub-border);
+    color: var(--epub-text);
+    white-space: nowrap;
 }
 
 /* Buttons */
 .epub-btn {
-  border: 1px solid var(--epub-border-strong);
-  background: #fff;
-  color: var(--epub-text);
-  padding: 10px 12px;
-  border-radius: var(--epub-radius-sm);
-  cursor: pointer;
-  font-weight: 700;
-  box-shadow: var(--epub-shadow);
+    border: 1px solid var(--epub-border-strong);
+    background: var(--epub-bg);
+    color: var(--epub-text);
+    padding: 10px 12px;
+    border-radius: var(--epub-radius-sm);
+    cursor: pointer;
+    font-weight: 700;
+    box-shadow: var(--epub-shadow);
 
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
+    &:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
 }
 
 .epub-btn-primary {
-  border-color: var(--epub-primary-strong);
-  background: var(--epub-primary);
-  color: #fff;
+    border-color: var(--epub-primary-strong);
+    background: var(--epub-primary);
+    color: #fff;
 }
 
 .epub-btn-secondary {
-  border-color: var(--epub-border-strong);
-  background: #fff;
-  color: var(--epub-text);
+    border-color: var(--epub-border-strong);
+    background: var(--epub-bg);
+    color: var(--epub-text);
 }
 
 /* Cards / containers */
 .epub-card {
-  border: 1px solid var(--epub-border);
-  border-radius: var(--epub-radius-lg);
-  padding: 16px;
-  background: #fff;
-  box-shadow: var(--epub-shadow);
+    border: 1px solid var(--epub-border);
+    border-radius: var(--epub-radius-lg);
+    padding: 16px;
+    background: var(--epub-bg);
+    box-shadow: var(--epub-shadow);
 }
 
 .epub-empty {
-  border: 1px solid var(--epub-border);
-  border-radius: var(--epub-radius-lg);
-  padding: 16px;
-  background: #fff;
-  color: #4b5563;
-  box-shadow: var(--epub-shadow);
+    border: 1px solid var(--epub-border);
+    border-radius: var(--epub-radius-lg);
+    padding: 16px;
+    background: var(--epub-bg);
+    color: var(--epub-muted);
+    box-shadow: var(--epub-shadow);
 }
 
 .epub-error {
-  width: 100%;
-  max-width: 760px;
-  border: 1px solid var(--epub-danger-border);
-  background: var(--epub-danger-bg);
-  color: var(--epub-danger);
-  border-radius: var(--epub-radius-md);
-  padding: 12px;
+    width: 100%;
+    max-width: 760px;
+    border: 1px solid var(--epub-danger-border);
+    background: var(--epub-danger-bg);
+    color: var(--epub-danger);
+    border-radius: var(--epub-radius-md);
+    padding: 12px;
 
-  &__hint {
-    margin-top: 6px;
-    color: #7f1d1d;
-    font-size: 12px;
-  }
+    &__hint {
+        margin-top: 6px;
+        color: var(--epub-danger);
+        font-size: 12px;
+        opacity: 0.9;
+    }
 }

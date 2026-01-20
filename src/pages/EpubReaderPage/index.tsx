@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./EpubReaderPage.scss";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import SpeedReader from "../../components/SpeedReader";
@@ -17,6 +17,23 @@ export default function EpubReaderPage() {
   const { chapterId: chapterIdParam } = useParams<{ chapterId?: string }>();
 
   const activeChapterBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    const stored = window.localStorage.getItem("theme");
+    return stored === "dark" ? "dark" : "light";
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+
+    // Use a data attribute so CSS can theme the entire app.
+    root.setAttribute("data-theme", theme);
+
+    // Hint built-in form controls / UA styles.
+    root.style.colorScheme = theme;
+
+    window.localStorage.setItem("theme", theme);
+  }, [theme]);
 
   const {
     book,
@@ -218,6 +235,15 @@ export default function EpubReaderPage() {
               title={nextChapter ? nextChapter.title : "No next chapter"}
             >
               Next
+            </button>
+
+            <button
+              type="button"
+              className="epub-btn"
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+              title="Toggle dark mode"
+            >
+              {theme === "dark" ? "Theme: Dark" : "Theme: Light"}
             </button>
           </div>
 

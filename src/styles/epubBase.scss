@@ -3,77 +3,107 @@
 */
 
 :root {
-  --epub-text: #111827;
-  --epub-muted: #6b7280;
-  --epub-border: #e5e7eb;
-  --epub-border-strong: #cbd5e1;
-  --epub-bg: #ffffff;
-  --epub-bg-soft: #f8fafc;
-  --epub-bg-soft-2: #f3f4f6;
+    --epub-text: #111827;
+    --epub-muted: #6b7280;
+    --epub-border: #e5e7eb;
+    --epub-border-strong: #cbd5e1;
+    --epub-bg: #ffffff;
+    --epub-bg-soft: #f8fafc;
+    --epub-bg-soft-2: #f3f4f6;
 
-  --epub-primary: #2563eb;
-  --epub-primary-strong: #1d4ed8;
-  --epub-primary-soft: #eff6ff;
+    --epub-primary: #2563eb;
+    --epub-primary-strong: #1d4ed8;
+    --epub-primary-soft: #eff6ff;
 
-  --epub-danger: #991b1b;
-  --epub-danger-border: #fecaca;
-  --epub-danger-bg: #fef2f2;
+    --epub-danger: #991b1b;
+    --epub-danger-border: #fecaca;
+    --epub-danger-bg: #fef2f2;
 
-  --epub-radius-lg: 14px;
-  --epub-radius-md: 12px;
-  --epub-radius-sm: 10px;
+    --epub-radius-lg: 14px;
+    --epub-radius-md: 12px;
+    --epub-radius-sm: 10px;
 
-  --epub-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
+    --epub-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
 
-  /* Layout tuning */
-  --epub-reader-max: 1200px;
-  --epub-reader-sidebar: 320px; /* comfortable on laptops */
-  --epub-reader-gutter: 16px;
+    /* Layout tuning */
+    --epub-reader-max: 1200px;
+    --epub-reader-sidebar: 320px; /* comfortable on laptops */
+    --epub-reader-gutter: 16px;
 
-  /* RSVP / speed-reading */
-  --sr-pivot: #dc2626; /* red pivot letter */
-  --sr-stage-bg: #0b1220; /* dark stage to reduce distraction */
-  --sr-stage-fg: #e5e7eb;
-  --sr-stage-muted: rgba(229, 231, 235, 0.65);
+    /* RSVP / speed-reading */
+    --sr-pivot: #dc2626; /* red pivot letter */
+    --sr-stage-bg: #0b1220; /* dark stage to reduce distraction */
+    --sr-stage-fg: #e5e7eb;
+    --sr-stage-muted: rgba(229, 231, 235, 0.65);
+}
+
+/* Dark theme overrides
+   Toggle by setting: document.documentElement.dataset.theme = "dark"
+*/
+:root[data-theme="dark"] {
+    --epub-text: #e5e7eb;
+    --epub-muted: rgba(229, 231, 235, 0.72);
+    --epub-border: rgba(255, 255, 255, 0.1);
+    --epub-border-strong: rgba(255, 255, 255, 0.18);
+
+    --epub-bg: #0b1220;
+    --epub-bg-soft: rgba(255, 255, 255, 0.04);
+    --epub-bg-soft-2: rgba(255, 255, 255, 0.06);
+
+    --epub-primary: #3b82f6;
+    --epub-primary-strong: #2563eb;
+    --epub-primary-soft: rgba(59, 130, 246, 0.16);
+
+    --epub-danger: #fca5a5;
+    --epub-danger-border: rgba(239, 68, 68, 0.35);
+    --epub-danger-bg: rgba(239, 68, 68, 0.1);
+
+    --epub-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+
+    /* RSVP stage stays dark; keep as-is */
+    --sr-stage-bg: #070b14;
+    --sr-stage-fg: #e5e7eb;
+    --sr-stage-muted: rgba(229, 231, 235, 0.65);
 }
 
 /* ----------------------------- shared ----------------------------- */
 
 .epub-page {
-  color: var(--epub-text);
-  background: var(--epub-bg);
+    color: var(--epub-text);
+    background: var(--epub-bg);
 }
 
 .epub-container {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 24px 16px 48px;
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
 }
 
 /* Typography helpers */
 .epub-h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.2;
+    margin: 0;
+    font-size: 28px;
+    line-height: 1.2;
 }
 
 .epub-h2 {
-  margin: 0 0 10px;
-  font-size: 20px;
+    margin: 0 0 10px;
+    font-size: 20px;
 }
 
 .epub-h3 {
-  margin: 0;
-  font-size: 16px;
+    margin: 0;
+    font-size: 16px;
 }
 
 .epub-sub {
-  margin: 8px 0 0;
-  color: var(--epub-muted);
-  max-width: 720px;
+    margin: 8px 0 0;
+    color: var(--epub-muted);
+    max-width: 720px;
 }
 
 .epub-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
+    font-family:
+        ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+        "Liberation Mono", "Courier New", monospace;
 }

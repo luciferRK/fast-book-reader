@@ -1,173 +1,179 @@
 /* Styles scoped to `EpubUploadPage` markup (classNames: `.epub-upload__*`).
    Relies on shared tokens + atoms from `src/styles/epubBase.scss` and
    `src/styles/epubShared.scss`.
+
+   Dark mode: keep surfaces theme-aware by using CSS variables.
 */
 
 .epub-upload {
-  &__header {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-  }
-
-  &__headerActions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  &__dropzone {
-    border: 2px dashed var(--epub-border-strong);
-    border-radius: var(--epub-radius-lg);
-    padding: 18px;
-    background: var(--epub-bg-soft);
-
-    &--dragging {
-      border-color: #60a5fa;
-      background: var(--epub-primary-soft);
-    }
-  }
-
-  &__dropzoneInner {
-    display: grid;
-    justify-items: center;
-    gap: 10px;
-    padding: 12px;
-  }
-
-  &__dropTitle {
-    font-size: 18px;
-    font-weight: 800;
-  }
-
-  &__dropSub {
-    color: var(--epub-muted);
-  }
-
-  &__fileLabel {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 10px 14px;
-    border-radius: var(--epub-radius-sm);
-    border: 1px solid var(--epub-border-strong);
-    background: #fff;
-    cursor: pointer;
-    font-weight: 700;
-    box-shadow: var(--epub-shadow);
-    user-select: none;
-  }
-
-  &__fileInput {
-    display: none;
-  }
-
-  &__statusRow {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    color: #374151;
-  }
-
-  &__statusValue {
-    color: var(--epub-text);
-  }
-
-  &__section {
-    margin-top: 22px;
-  }
-
-  &__bookMeta {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-  }
-
-  &__bookTitle {
-    font-size: 18px;
-    font-weight: 900;
-  }
-
-  &__bookByline {
-    margin-top: 6px;
-    color: var(--epub-muted);
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  &__badges {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  &__tocHeaderRow {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    align-items: baseline;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-  }
-
-  &__tocHint {
-    color: var(--epub-muted);
-    font-size: 13px;
-  }
-
-  &__tocList {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 6px;
-  }
-
-  &__tocItem {
-    margin: 0;
-    padding: 0;
-  }
-
-  &__tocButton {
-    width: 100%;
-    text-align: left;
-    border-radius: var(--epub-radius-sm);
-    border: 1px solid var(--epub-border);
-    background: #fff;
-    padding: 10px 12px;
-    cursor: pointer;
-    display: flex;
-    gap: 10px;
-    align-items: baseline;
-    box-shadow: var(--epub-shadow);
-
-    &:hover {
-      border-color: #d1d5db;
-      background: #fafafa;
+    &__header {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
     }
 
-    &--active {
-      border-color: #93c5fd;
-      background: var(--epub-primary-soft);
+    &__headerActions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
     }
-  }
 
-  &__tocIndex {
-    color: var(--epub-muted);
-    min-width: 28px;
-  }
+    &__dropzone {
+        border: 2px dashed var(--epub-border-strong);
+        border-radius: var(--epub-radius-lg);
+        padding: 18px;
+        background: var(--epub-bg-soft);
 
-  &__tocTitle {
-    color: var(--epub-text);
-    font-weight: 700;
-  }
+        &--dragging {
+            border-color: #60a5fa;
+            background: var(--epub-primary-soft);
+        }
+    }
+
+    &__dropzoneInner {
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        padding: 12px;
+    }
+
+    &__dropTitle {
+        font-size: 18px;
+        font-weight: 800;
+    }
+
+    &__dropSub {
+        color: var(--epub-muted);
+    }
+
+    &__fileLabel {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 14px;
+        border-radius: var(--epub-radius-sm);
+        border: 1px solid var(--epub-border-strong);
+        background: var(--epub-bg);
+        cursor: pointer;
+        font-weight: 700;
+        box-shadow: var(--epub-shadow);
+        user-select: none;
+    }
+
+    &__fileInput {
+        display: none;
+    }
+
+    &__statusRow {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        color: #374151;
+    }
+
+    &__statusValue {
+        color: var(--epub-text);
+    }
+
+    &__section {
+        margin-top: 22px;
+    }
+
+    &__bookMeta {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+    }
+
+    &__bookTitle {
+        font-size: 18px;
+        font-weight: 900;
+    }
+
+    &__bookByline {
+        margin-top: 6px;
+        color: var(--epub-muted);
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    &__badges {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    &__tocHeaderRow {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: baseline;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+    }
+
+    &__tocHint {
+        color: var(--epub-muted);
+        font-size: 13px;
+    }
+
+    &__tocList {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+    }
+
+    &__tocItem {
+        margin: 0;
+        padding: 0;
+    }
+
+    &__tocButton {
+        width: 100%;
+        text-align: left;
+        border-radius: var(--epub-radius-sm);
+        border: 1px solid var(--epub-border);
+        background: var(--epub-bg);
+        padding: 10px 12px;
+        cursor: pointer;
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        box-shadow: var(--epub-shadow);
+
+        &:hover {
+            border-color: color-mix(
+                in srgb,
+                var(--epub-border-strong) 70%,
+                transparent
+            );
+            background: var(--epub-bg-soft);
+        }
+
+        &--active {
+            border-color: #93c5fd;
+            background: var(--epub-primary-soft);
+        }
+    }
+
+    &__tocIndex {
+        color: var(--epub-muted);
+        min-width: 28px;
+    }
+
+    &__tocTitle {
+        color: var(--epub-text);
+        font-weight: 700;
+    }
 }
